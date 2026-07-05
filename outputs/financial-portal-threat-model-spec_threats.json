@@ -1,0 +1,797 @@
+[
+    {
+        "stride_category": "Spoofing",
+        "title": "Credential Stuffing via Unauthenticated Login Endpoint at API Gateway",
+        "description": "An attacker leverages breached credential databases to perform automated login attempts against the C2 API Gateway ingress. Although global rate limiting exists at C2, the absence of per-account lockout logic or CAPTCHA enforcement at the application layer (C3) means an adversary can distribute requests across rotating IP pools or use slow-rate timing to evade volumetric thresholds. The attacker successfully authenticates as a legitimate user by replaying valid username/password pairs, bypassing identity verification entirely because C3 has no behavioral anomaly detection or multi-factor authentication gate on the registration/login path.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Spoofing",
+        "title": "Session Token Hijacking via XSS in SPA Enabling Identity Impersonation",
+        "description": "The C1 frontend SPA stores session tokens accessible to JavaScript execution context. If a stored or reflected XSS payload bypasses the Content Security Policy (e.g., via a misconfigured CSP directive allowing unsafe-inline or a whitelisted CDN that serves attacker-controlled content), an adversary can exfiltrate the session token to an external endpoint. The stolen token is then replayed directly against C2, which forwards authenticated requests to C3 without re-validating the session origin, IP binding, or device fingerprint. The attacker fully impersonates the victim user for the duration of the session lifetime.",
+        "affected_component": "C1",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "In-Transit Request Body Manipulation Between C1 and C2 via TLS Downgrade or Proxy Interception",
+        "description": "At trust boundary TB1, an attacker positioned as a network intermediary (e.g., on a compromised Wi-Fi network or via BGP hijacking) attempts a TLS downgrade attack targeting the C1-to-C2 channel. If HSTS preloading is not enforced on the client browser or the HSTS max-age is insufficient, the attacker can strip TLS and intercept plaintext registration form submissions. This allows modification of submitted user data fields (e.g., altering the email address or injecting malicious payloads into form fields) before they reach C2 and are forwarded to C3 for processing, corrupting the integrity of the registration record persisted in C4.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "SQL Injection via Unsanitized User Input Propagated from C3 to C4",
+        "description": "During user registration, plaintext user inputs (username, email) are handled at C3 before being persisted to C4 via SQL. If C3's input validation does not enforce strict allowlist patterns and parameterized queries are not universally applied across all ORM or raw query paths, an attacker can inject SQL metacharacters within registration fields. At trust boundary TB2, the database least-privilege roles on C4 may limit write scope, but a successful injection could still allow unauthorized reads of the User Accounts or Hashed Credentials tables, modification of existing account records, or in worst-case scenarios with elevated DB roles, execution of stored procedures enabling lateral data exfiltration.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Repudiation",
+        "title": "Absence of Immutable Audit Logging for Registration and Authentication Events at C3",
+        "description": "The C3 application microservice processes all authentication and registration logic but there is no explicit security control listed for tamper-evident audit logging. An attacker who successfully registers a fraudulent account or performs unauthorized login attempts can later deny these actions if application-level logs are stored locally on C3 without cryptographic chaining or forwarding to an immutable SIEM. An insider threat or a compromised C3 instance could selectively delete or alter log entries, eliminating forensic evidence of account creation, failed login attempts, or privilege changes, making post-incident attribution impossible.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Repudiation",
+        "title": "Lack of Client-Side Event Binding Prevents Non-Repudiation of Form Submission Origin at C1",
+        "description": "The C1 SPA submits registration and login forms without cryptographic binding of the submission to a specific user action or device identity (e.g., no signed request tokens or client attestation). A malicious user can later claim they never initiated a registration or login event, as there is no server-side proof tying the HTTP request to a verified client-side action. This is particularly relevant in dispute scenarios involving fraudulent account creation, where the absence of a verifiable audit trail from C1 through C2 to C3 prevents the system from proving the user's intent.",
+        "affected_component": "C1",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "User Enumeration via Differential Response Timing or Error Messages on Login Path at C3",
+        "description": "During login processing at C3, the Argon2 hashing engine is computationally expensive and is only invoked when a matching username is found in C4. If C3 returns a fast error response for non-existent usernames (skipping hash comparison) versus a slower response for existing usernames (performing hash verification), an attacker can perform timing-based user enumeration across the registration/login path. Additionally, if C3 returns distinct error messages such as 'user not found' versus 'incorrect password', the attacker can build a valid user list from the C4 database without any authentication, enabling targeted credential attacks.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Hashed Credential Exfiltration from C4 via Misconfigured VPC Security Group or Lateral Movement from C3",
+        "description": "Within trust boundary TB2, if an attacker compromises C3 (e.g., via RCE through a deserialization vulnerability or SSRF), they gain a foothold inside the private subnet enclave. From C3, the attacker can directly query C4 using the application's existing database credentials, which have read access to the User Accounts and Hashed Credentials tables. Even though credentials are Argon2-hashed, bulk exfiltration of the hashed credential dataset enables offline cracking of weak passwords. VPC Security Groups on C4 restrict external access but do not prevent intra-subnet queries originating from the compromised C3 instance.",
+        "affected_component": "C4",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Asymmetric Resource Exhaustion via Argon2 Hash Computation Flooding at C3",
+        "description": "The Argon2 hashing engine at C3 is intentionally CPU and memory intensive to resist brute-force attacks. An attacker who identifies the registration or login endpoint can submit a high volume of authentication requests with valid-format but non-existent usernames, forcing C3 to execute full Argon2 hash computations for each request. Even with rate limiting at C2 applied globally, if per-IP thresholds are not sufficiently granular or the attacker distributes requests across a botnet, the cumulative Argon2 computation load can exhaust C3's CPU and memory resources, causing service degradation or complete unavailability for legitimate users on the registration and login path.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Account Lockout Abuse Causing Legitimate User Denial of Service via Login Endpoint",
+        "description": "If C3 implements account lockout policies as a brute-force mitigation on the login path, an attacker can deliberately trigger lockouts for known valid usernames (enumerated via the timing attack vector) by submitting repeated failed login attempts. This weaponizes the security control itself as a denial-of-service vector, preventing legitimate users from accessing their accounts. The attack requires only knowledge of valid usernames and the ability to send requests through C2, which the global rate limiter may not block if the attacker distributes attempts across multiple source IPs targeting different accounts.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "Mass Assignment Vulnerability During Registration Allowing Role Escalation at C3",
+        "description": "During user registration, C3 processes the incoming JSON payload from C2 and maps it to an internal user object before persisting to C4. If C3's object binding layer does not explicitly allowlist accepted fields and instead performs automatic property mapping, an attacker can inject additional fields into the registration request body (e.g., 'role': 'admin', 'is_verified': true, 'account_tier': 'premium'). If C3 passes these fields through to the SQL INSERT statement without stripping unauthorized attributes, the attacker's account is persisted in C4 with elevated privileges, granting unauthorized administrative or premium access from the moment of registration.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "Insecure Direct Object Reference on Account Lookup Enabling Horizontal Privilege Escalation via C3 to C4",
+        "description": "After successful authentication, if C3 constructs database queries to C4 using user-supplied identifiers (e.g., user ID from a JWT claim or request parameter) without server-side ownership validation, an authenticated attacker can manipulate the identifier to reference another user's account record. This allows the attacker to read or modify contact ledger entries, account details, or session states belonging to other users in C4. The database least-privilege roles on C4 do not prevent this because the query is executed under the legitimate application service account, which has read/write access to all user records within its authorized schema.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Spoofing",
+        "title": "Adversarial Email Domain Spoofing in Password Reset Dispatch",
+        "description": "During the SMTP relay phase of the Forgot Password Orchestration, an attacker who has compromised or positioned themselves between C3 and the SMTP relay can inject forged sender headers (From, Reply-To) to impersonate the legitimate application domain. Since C3 handles plaintext user inputs and dispatches reset emails via an external SMTP relay not explicitly listed as a secured component, there is no enforced DKIM/DMARC signing validation at the application layer. A victim receiving a spoofed reset email from a lookalike domain may submit credentials to a phishing endpoint, effectively bypassing the token-based reset mechanism entirely.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Spoofing",
+        "title": "Reset Token Request Forgery via Unauthenticated Endpoint Abuse",
+        "description": "The forgot password endpoint at C2 accepts unauthenticated POST requests containing a user-supplied email address. An attacker can craft requests impersonating any registered user's email identity to trigger reset token generation for accounts they do not own. Because C2 only enforces global rate limiting and not per-account or per-email rate limiting, an attacker can enumerate valid accounts by observing differential response timing or messaging between existing and non-existing accounts at C3, effectively spoofing the identity of legitimate users to initiate unauthorized password reset flows.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "Reset Token Integrity Subversion via Direct Database Manipulation",
+        "description": "Single-use reset tokens are persisted in C4 within the Isolated Database Subnet. If an attacker achieves lateral movement within TB2 (Internal Secure Network Enclave) \u2014 for example through a compromised C3 process or misconfigured VPC Security Group \u2014 they can directly manipulate the token records in C4 to substitute a known attacker-controlled token value for a legitimate user's pending reset token. Since the token validation logic resides in C3 and trusts the database state as authoritative, the attacker can then use their injected token to complete a password reset for the victim account without triggering any application-layer anomaly detection.",
+        "affected_component": "C4",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "HTTP Request Parameter Manipulation to Redirect Reset Token Destination",
+        "description": "The C1 SPA submits the forgot password request with a user-supplied email field traversing TB1 to C2. If C3's input validation does not strictly enforce that the email parameter matches a canonical format and does not allow additional attacker-injected parameters (e.g., a redirect_url or callback field), an attacker can tamper with the HTTPS request body to inject a secondary delivery address or manipulate the token expiry window. A lack of strict schema enforcement at C3 could allow the reset link to be constructed using attacker-controlled URL fragments, redirecting the token delivery to an attacker-controlled endpoint.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Repudiation",
+        "title": "Absence of Non-Repudiable Audit Trail for Reset Token Lifecycle Events",
+        "description": "The Forgot Password Orchestration path across C1 through C4 lacks explicit audit logging controls in the architecture definition. Token generation, delivery, consumption, and expiry events at C3 and C4 may not be immutably recorded with sufficient contextual metadata (IP address, user-agent, timestamp, token hash). This allows a malicious insider or compromised account holder to deny initiating or consuming a reset token, preventing forensic reconstruction of account takeover events. Without append-only audit logs stored outside TB2, an attacker with C3 or C4 access can purge evidence of unauthorized reset token usage.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "User Account Enumeration via Differential Reset Response Behavior",
+        "description": "The forgot password flow at C3 may return semantically different HTTP responses, response timings, or email delivery confirmations depending on whether the submitted email address corresponds to a registered account. An attacker systematically submitting email addresses through C2 can exploit these differential signals \u2014 even subtle timing differences caused by Argon2 hashing or database lookup operations \u2014 to enumerate valid user accounts. This information disclosure traverses TB1 and TB2, leaking the existence of registered accounts to unauthenticated external actors without requiring any authentication.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Reset Token Leakage via HTTP Referrer Header or Server-Side Log Exposure",
+        "description": "If the password reset link containing the single-use token is embedded as a URL query parameter (e.g., /reset?token=XYZ) and the user clicks an external link from the reset page, the token value may be transmitted in the HTTP Referer header to third-party analytics or CDN endpoints integrated with C1. Additionally, if C2 or C3 log full request URIs including query strings, the plaintext token is persisted in server logs within TB2. An attacker with log access \u2014 or a compromised third-party analytics endpoint \u2014 can extract valid, unexpired reset tokens and use them to take over accounts.",
+        "affected_component": "C1",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Reset Token Flood Attack Exhausting Database Write Capacity",
+        "description": "The forgot password endpoint at C2 is protected by global rate limiting but not by per-email or per-IP granular throttling specific to the reset token generation path. An attacker can distribute requests across multiple IP addresses (botnet or rotating proxies) targeting a single victim email or a large set of emails, causing C3 to generate and C4 to persist a high volume of reset token records. This exhausts C4's write IOPS, bloats the token table, and may trigger cascading failures in C3's connection pool. Additionally, the SMTP relay becomes saturated with outbound reset emails, degrading service availability for legitimate users.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Targeted Account Lockout via Repeated Reset Token Invalidation",
+        "description": "If the C3 application logic invalidates all existing sessions or active tokens upon each new forgot password request for a given account, an attacker can continuously trigger reset requests for a victim's email address. Each request invalidates the victim's current session and any previously issued reset token, preventing the legitimate user from completing authentication or the reset flow. This constitutes a targeted availability attack against specific high-value accounts, exploiting the stateful token invalidation logic in C3 and C4 without requiring the attacker to ever authenticate.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "Weak Reset Token Entropy Enabling Brute-Force Account Takeover",
+        "description": "If the single-use reset tokens generated by C3 are derived from a low-entropy source (e.g., seeded PRNG, timestamp-based generation, or short token length) rather than a cryptographically secure random generator, an attacker can mount an offline or online brute-force attack against the token space. Given that C2's rate limiting is global and not specifically tuned to the token redemption endpoint, an attacker distributing guessing attempts across multiple source IPs can systematically enumerate valid tokens stored in C4 and redeem them to reset arbitrary user passwords, achieving full account takeover and privilege escalation to any user role including administrative accounts.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "SQL Injection in Token Validation Query Enabling Privilege Bypass",
+        "description": "The reset token submitted by the user traverses C1 to C2 to C3, where C3 constructs a database query against C4 to validate the token's existence, ownership, and expiry. If C3's input validation fails to fully parameterize the token lookup query \u2014 particularly for edge cases involving special characters or encoding variations \u2014 an attacker can inject SQL payloads into the token parameter. A successful injection within TB2 could manipulate the WHERE clause to match any user record, bypass token expiry checks, or directly update the target account's password hash, achieving privilege escalation to arbitrary user accounts without possessing a valid reset token.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Spoofing",
+        "title": "Session Token Hijacking via Forged Identity at Internet Boundary",
+        "description": "An attacker positioned between C1 and C2 at TB1 intercepts or forges session tokens transmitted in HTTPS headers during contact management requests. Although TLS 1.3 is enforced, a misconfigured HSTS preload or a browser-level downgrade attack could expose session tokens. The attacker replays a stolen token to C2, which forwards the authenticated request to C3, causing the microservice to populate or query contact ledgers under the victim's user profile identity without any re-authentication challenge at the API Gateway layer.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "In-Transit Contact Payload Manipulation via API Gateway Request Mutation",
+        "description": "Within TB2, if the internal channel between C2 and C3 relies on HTTP rather than mTLS, an adversary with lateral movement access inside the private subnet can intercept and modify the JSON payload carrying recipient contact data before it reaches C3. Specifically, an attacker could alter contact identifiers, account routing references, or user profile bindings in the request body. Since C3 performs input validation but may not cryptographically verify payload integrity from C2, tampered contact records are persisted into C4 without detection, corrupting the transactional contact network.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "SQL Injection via Unsanitized Contact Query Parameters Reaching C4",
+        "description": "The DF_B1 path terminates at C4 via SQL over the TB2 enclave. If C3's input validation fails to fully parameterize dynamic SQL fragments constructed from user-supplied contact search fields or recipient identifiers passed from C1, an attacker can inject malicious SQL payloads through the frontend form inputs. These payloads traverse C2 (which performs no deep payload inspection) and reach C3 where insufficiently sanitized values are embedded into database queries. This allows unauthorized UPDATE or DELETE operations against the contact ledger and user account tables in C4, bypassing database least-privilege roles if the application role has write access.",
+        "affected_component": "C4",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Excessive Contact Data Exposure via Insecure Direct Object Reference on Contact Ledger Queries",
+        "description": "During contact network queries in the DF_B1 flow, C3 constructs database queries to C4 using contact or user identifiers supplied by the authenticated session from C1. If C3 does not enforce ownership validation\u2014confirming that the requesting session's user profile owns the queried contact ledger entry\u2014an attacker can enumerate or substitute contact IDs in the HTTPS request to C2, causing C3 to retrieve and return contact records belonging to other users. The isolated database subnet and AES-256 encryption at rest in C4 provide no protection against this application-layer IDOR, exposing plaintext contact and account data in the API response back to C1.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Contact Ledger Data Leakage via Verbose SQL Error Propagation to Frontend",
+        "description": "If C3 does not suppress database error messages before forwarding responses through C2 to C1, malformed or adversarially crafted contact query inputs can trigger SQL exceptions that expose schema details, table names, column structures, or partial data from C4's user accounts and contact ledger tables. An attacker systematically submits boundary-case inputs through the Manage Recipient Contacts interface, harvesting error responses that reveal the internal relational structure of C4, enabling more precise follow-on SQL injection or targeted data extraction attacks.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Repudiation",
+        "title": "Unattributable Contact Record Modification Due to Absent Immutable Audit Logging",
+        "description": "The DF_B1 path allows population and querying of transactional contact networks, yet if C3 does not emit cryptographically signed or append-only audit log entries for every contact creation, modification, or deletion event\u2014including the authenticated session identity, timestamp, and delta of changes\u2014an insider or compromised session can alter contact ledger entries in C4 and subsequently deny the action. Without tamper-evident logs correlated across C2 access logs and C3 application logs, forensic attribution of unauthorized contact modifications becomes impossible, enabling repudiation of fraudulent contact network changes.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Contact Ledger Query Amplification Attack Exhausting C4 Connection Pool",
+        "description": "The API Gateway C2 enforces global rate limiting, but if rate limits are applied per-IP rather than per-authenticated-session or per-user-account, an attacker distributing requests across multiple IPs or leveraging authenticated sessions can flood C3 with expensive contact network queries\u2014particularly wildcard searches or deeply nested relational lookups against C4's contact ledger and user account tables. These queries bypass C2's rate limiter, saturate C3's thread pool, and exhaust C4's database connection pool and I/O capacity, causing denial of service for all users of the contact management functionality.",
+        "affected_component": "C4",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "Privilege Escalation via Contact Record Injection Linking Attacker Profile to Administrative Accounts",
+        "description": "If the contact population logic in C3 for the DF_B1 path does not enforce strict role-based access control on which user profiles can be associated as contacts, an attacker with a standard authenticated session can craft a contact creation request that establishes a transactional relationship between their own profile and an administrative or privileged user account stored in C4. If downstream business logic or authorization checks in C3 derive permissions or trust levels from contact network membership\u2014such as granting elevated transaction limits or access to privileged contact data\u2014this injection effectively elevates the attacker's operational privileges without exploiting any authentication mechanism directly.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Spoofing",
+        "title": "Stripe Elements Iframe Origin Spoofing via CSP Bypass",
+        "description": "An attacker who achieves XSS or subdomain takeover on the SPA host (C1) can inject a rogue iframe mimicking the Stripe Elements UI. If the Content Security Policy frame-src directive is misconfigured or absent for js.stripe.com, the browser will render the attacker-controlled iframe instead of the legitimate Stripe-hosted one. The user enters raw card details into the spoofed iframe, which are exfiltrated before any tokenization occurs, completely bypassing the PCI-DSS boundary at C5. The Stripe token forwarded to C2/C3 is never generated, yet the user believes payment was processed.",
+        "affected_component": "C1",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "Stripe Token Substitution in Transit Between C1 and C2",
+        "description": "Although TLS 1.3 is terminated at C2, a compromised browser extension, malicious JavaScript injected via a supply-chain attack on a third-party script loaded by C1, or a misconfigured CORS policy could intercept the POST payload carrying the Stripe token before it leaves the browser. The attacker substitutes a previously captured or fraudulently obtained Stripe token belonging to a different victim's card. C2 and C3 have no mechanism to cryptographically bind the token to the originating session or user identity, so the tampered token is processed as legitimate, charging an arbitrary victim's payment method.",
+        "affected_component": "C1",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Repudiation",
+        "title": "Absence of Non-Repudiable Payment Initiation Audit Trail at API Gateway",
+        "description": "C2 terminates TLS and forwards requests to C3, but if structured audit logging of the full request context (authenticated session identity, source IP, Stripe token value, timestamp, and request fingerprint) is not atomically written at the trust boundary crossing between TB1 and TB2, a malicious user can dispute initiating a payment transaction. Because C1 is a browser-side SPA operating in an untrusted environment, client-side logs are trivially manipulated. Without a tamper-evident, server-side log entry created at C2 at the moment of ingress, there is no authoritative record binding the authenticated user to the specific Stripe token submission, enabling fraudulent chargebacks or denial of transaction initiation.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Stripe Token Leakage via HTTP Referrer or Access Log Exposure at C2",
+        "description": "If the SPA at C1 appends the Stripe token as a URL query parameter rather than a POST body field (a common developer error during prototyping), the token value is captured verbatim in C2's access logs, upstream proxy logs, and potentially in the browser's history and Referrer headers sent to third-party analytics scripts. C2 operates at the public perimeter (TB1) and its logs may be accessible to a broader set of operators than C3's application logs. A Stripe token, while single-use, can be replayed within its validity window. Exposure in logs that are not encrypted at rest or are shipped to a third-party SIEM without redaction creates a window for token theft and unauthorized charge initiation.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Stripe Token Exhaustion Attack Flooding C3 Backend Processing Queue",
+        "description": "Global rate limiting at C2 operates on IP-based or connection-rate heuristics, but an attacker using a distributed botnet can submit high volumes of syntactically valid HTTPS requests carrying structurally plausible but invalid Stripe tokens to the payment initiation endpoint. Each request passes C2's rate limiter under the per-IP threshold and reaches C3, which must perform session validation, input validation, and an outbound API call to C5 to verify or charge the token. The synchronous Stripe API call from C3 to C5 is latency-bound and consumes a thread or async worker slot. Sustained flooding exhausts C3's connection pool to C5 and its internal worker concurrency, causing legitimate payment requests to queue and timeout, effectively denying payment processing capability without triggering volumetric DDoS defenses at C2.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "Session Token Fixation Enabling Authenticated Payment Context Hijack Across TB1",
+        "description": "During the payment initiation flow, C1 holds both a session token and a Stripe token simultaneously. If C3 does not enforce strict session binding (e.g., rotating session identifiers post-authentication and post-payment-initiation, binding sessions to TLS client fingerprints or IP), an attacker who obtains a pre-authentication or low-privilege session token via network sniffing at TB1 or XSS at C1 can fix that session identifier in the victim's browser. When the victim authenticates and initiates payment, the elevated session state (authenticated + payment-authorized) is associated with the attacker's known session ID. The attacker then uses this session at C2/C3 to perform actions requiring payment authorization or account-level privileges, effectively elevating from unauthenticated to payment-authorized user context without possessing valid credentials.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "Request Body Mutation Between C2 TLS Termination and C3 Internal Forwarding",
+        "description": "C2 terminates TLS from C1 and forwards plaintext HTTP internally to C3 within TB2. If the internal forwarding channel between C2 and C3 lacks mutual TLS or message integrity verification, a compromised host within the Internal Secure Network Enclave (TB2) performing ARP spoofing or exploiting a misconfigured internal load balancer can intercept and modify the forwarded request. Specifically, an attacker can alter the Stripe token value, the associated order amount field, or the user account identifier in the payment payload after TLS termination but before C3 processes it. C3 receives what appears to be a legitimate internal request and processes the tampered payment context, potentially associating a fraudulent token with a different user account or a manipulated transaction amount.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Spoofing",
+        "title": "Stripe API Endpoint Impersonation via DNS Hijacking or SSRF Redirect",
+        "description": "An attacker who gains foothold within the private subnet enclave (TB2) or compromises DNS resolution available to C3 could redirect outbound HTTPS calls destined for api.stripe.com to an attacker-controlled server. If C3 does not enforce strict TLS certificate pinning or validate the Stripe API hostname against a hardcoded allowlist, the microservice may authenticate to a spoofed endpoint using its live Stripe secret key. This is compounded if an SSRF vulnerability in C3 allows an attacker to manipulate the target URL of the Stripe API call, effectively redirecting charge execution requests to an adversary-controlled host that mimics Stripe's response schema.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "In-Transit Mutation of Stripe Charge Parameters via Compromised Intermediary",
+        "description": "Although TLS 1.3 is terminated at C2, the server-to-server call from C3 to C5 traverses TB3 as a new TLS session originating from C3. If the egress path from C3 passes through a misconfigured or compromised internal proxy or NAT gateway that performs TLS inspection, an attacker with access to that intermediary could modify charge amount fields, currency codes, or destination account identifiers in the Stripe API request body before it reaches C5. Since Stripe processes the received payload as authoritative, tampered charge values would result in fraudulent financial transactions without triggering application-layer alerts in C3.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Repudiation",
+        "title": "Absence of Idempotency Key Logging Enabling Charge Dispute Deniability",
+        "description": "If C3 does not persistently log Stripe idempotency keys, charge request payloads, and corresponding Stripe API response objects (including charge IDs and timestamps) to an append-only audit store before dispatching the API call, there is no reliable internal record linking a specific user session or transaction intent to a completed Stripe charge. An attacker or malicious insider could trigger duplicate or unauthorized charges and subsequently deny the action, as the only authoritative record resides within Stripe's platform (C5) with no corroborating internal evidence chain. This creates an unresolvable repudiation gap during financial dispute resolution.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Stripe Secret Key Exfiltration via C3 Memory Exposure or Environment Variable Leakage",
+        "description": "C3 holds live Stripe API secret keys in its runtime environment to authenticate server-to-server calls to C5. If C3 is vulnerable to memory disclosure attacks (e.g., heap dump exposure via a misconfigured actuator endpoint, debug interface, or application-level deserialization flaw), an attacker can extract the plaintext Stripe secret key from process memory or environment variables. Unlike session tokens, Stripe secret keys are long-lived and grant full API access including charge creation, refund issuance, and payout manipulation against the associated Stripe account, representing a critical financial data breach extending beyond the application's own data perimeter.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Stripe API Response Logging Exposing Raw Financial Transaction Metadata",
+        "description": "Stripe API responses to charge execution requests contain sensitive financial metadata including partial card details, customer identifiers, charge amounts, and payout schedules. If C3's logging framework captures full HTTP response bodies from Stripe API calls without field-level redaction, this financial metadata is written to application logs stored within TB2. Any party with log access (developers, monitoring tools, log aggregation services) gains unauthorized visibility into raw financial transaction data, violating PCI-DSS scoping requirements and potentially exposing customer financial behavior patterns.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Stripe Rate Limit Exhaustion via Unbounded Charge Request Amplification",
+        "description": "If C3 does not enforce per-user or per-session rate limiting on the internal code path that triggers Stripe charge execution, an authenticated attacker or a compromised account can flood C3 with charge initiation requests. C3 will faithfully forward each request to C5 as server-to-server HTTPS calls. Stripe enforces API rate limits at the account level, meaning a sustained flood of requests from C3 will exhaust the application's Stripe API quota, causing HTTP 429 rejections from C5 for all users. This effectively denies payment processing capability to the entire platform without requiring the attacker to directly target C5 or C2.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "Stripe Secret Key Reuse Enabling Unauthorized Refund and Payout Manipulation",
+        "description": "The Stripe secret key held by C3 for charge execution grants broad API privileges across the Stripe account, including refund issuance, payout schedule modification, and customer object manipulation. If an attacker achieves code execution or injection within C3 (e.g., via a deserialization vulnerability or command injection in input processing), they can directly invoke Stripe API endpoints beyond the intended charge execution scope using the already-available secret key. This constitutes an elevation of privilege from a constrained application function (charge resolution) to full financial account control within C5, without requiring any additional credential compromise.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "Unverified Stripe Webhook Injection Enabling Fraudulent Payment Confirmation",
+        "description": "Although C5 supports webhook signature verification, if C3's webhook ingestion endpoint does not strictly validate the Stripe-Signature header using the webhook signing secret before processing payment confirmation events, an attacker can craft and POST forged webhook payloads to C3 simulating successful charge.succeeded events. C3 would then update internal order or balance state as if a legitimate Stripe payment occurred, granting goods or services without actual financial settlement. This attack traverses TB3 in the inbound direction and exploits the implicit trust C3 places in inbound Stripe-formatted payloads without cryptographic verification.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Spoofing",
+        "title": "Forged Stripe Webhook Origin Impersonation via TB3 Boundary",
+        "description": "An attacker with knowledge of the webhook endpoint URL can craft and POST a fabricated Stripe-formatted JSON payload directly to C2, bypassing C5 entirely. If C3 does not cryptographically verify the Stripe-Signature header using HMAC-SHA256 against the raw request body and the registered webhook signing secret, the microservice will process the forged transaction confirmation as legitimate. This allows an adversary to inject false payment success events, manipulating ledger state in C4 without any actual financial transaction occurring in C5. The trust boundary TB3 is effectively nullified if signature verification is absent or improperly implemented (e.g., verifying against a parsed/re-serialized body rather than the raw byte stream).",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 8,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "In-Transit Webhook Payload Mutation via Compromised Reverse Proxy at C2",
+        "description": "The webhook callback from C5 traverses TB3 and then TB1/TB2 through C2 before reaching C3. If C2 is compromised or misconfigured (e.g., a malicious plugin, misconfigured rewrite rule, or a supply-chain attack on the reverse proxy layer), an attacker can intercept and mutate the webhook JSON body mid-transit \u2014 altering fields such as transaction amount, payment_intent status, or customer identifiers \u2014 before forwarding to C3. Because TLS is terminated at C2, the payload travels in plaintext internally between C2 and C3. If C3 does not re-validate the Stripe-Signature against the original raw body received at C2, tampered payloads will pass integrity checks, corrupting financial records persisted in C4.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Repudiation",
+        "title": "Absence of Immutable Webhook Event Audit Trail Enabling Transaction Dispute Evasion",
+        "description": "The Webhook Reconciliation path (C5\u2192C2\u2192C3\u2192C4) processes financial state transitions that directly affect ledger entries in C4. If C3 does not persist the raw, unmodified webhook payload along with its Stripe-Signature header, receipt timestamp, and processing outcome into an append-only audit log before acting on the event, neither the system nor Stripe can definitively prove which events were received, in what state, and how they were processed. An insider threat or compromised service account could replay, suppress, or selectively process webhook events and subsequently deny the action, with no forensic evidence to reconstruct the transaction reconciliation sequence. This is compounded by the external trust boundary TB3 where Stripe's own delivery logs are not directly accessible to the internal audit system.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Information Disclosure",
+        "title": "Webhook Endpoint Enumeration Exposing Internal Financial Processing Architecture",
+        "description": "The publicly reachable webhook callback URL registered with Stripe and exposed through C2 can be discovered via Stripe dashboard credential compromise, DNS enumeration, or error message leakage. Once identified, an attacker can probe the endpoint with malformed payloads to extract error responses from C3 that reveal internal framework versions, stack traces, database error messages, or business logic details (e.g., expected event types, field names, or processing states). Additionally, if C2 logs full request bodies including Stripe-Signature headers without redaction, these logs \u2014 if exfiltrated \u2014 could expose signing secret patterns or replay-window timing characteristics useful for crafting future attacks against TB3.",
+        "affected_component": "C2",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 8,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Denial of Service",
+        "title": "Webhook Flood Attack Exhausting C3 Processing Capacity via Unauthenticated C2 Ingress",
+        "description": "An attacker can send a high-volume flood of POST requests to the publicly exposed webhook endpoint at C2, simulating Stripe callback traffic. While C2 applies global rate limiting, webhook endpoints are frequently exempted from aggressive rate limits to avoid dropping legitimate Stripe delivery retries. If the rate limit policy does not specifically fingerprint and throttle non-Stripe-origin IPs or does not enforce Stripe's published IP allowlist at the C2 ingress layer, C3 will receive and attempt to cryptographically validate (HMAC-SHA256) each incoming request. The computational cost of signature verification at scale, combined with potential database write attempts to C4 for idempotency key checks, can exhaust C3 thread pools and C4 connection pools, causing a denial of service that prevents legitimate transaction reconciliation from completing.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 7,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 6.8,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Elevation of Privilege",
+        "title": "Webhook Event Injection Triggering Unauthorized Privilege State Transition in C4",
+        "description": "If C3's webhook handler processes event types beyond payment confirmation \u2014 such as customer.subscription.updated or invoice.payment_succeeded \u2014 without strictly validating the event type against an allowlist before executing business logic, an attacker who successfully spoofs or replays a webhook (exploiting the Spoofing vector above) can inject crafted events that trigger privilege-escalating state changes in C4. For example, a forged subscription upgrade event could elevate a free-tier user account to an enterprise role, granting access to restricted data or administrative functions. The flaw manifests because C3 maps external Stripe event semantics directly to internal authorization state changes in C4 without an intermediate authorization policy enforcement layer, effectively allowing the external TB3 boundary to drive internal privilege decisions.",
+        "affected_component": "C3",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    },
+    {
+        "stride_category": "Tampering",
+        "title": "Webhook Replay Attack Corrupting Ledger Idempotency State in C4",
+        "description": "Stripe guarantees at-least-once webhook delivery, meaning legitimate events may be delivered multiple times. If C3 does not implement robust idempotency key tracking persisted in C4 \u2014 or if the idempotency store has a race condition window during concurrent processing \u2014 an attacker who captures a legitimate webhook request (e.g., via a compromised network segment within TB2) can replay it multiple times. Each replay could trigger duplicate ledger credit entries in C4, resulting in fraudulent balance inflation, double-fulfillment of orders, or duplicate payout scheduling. The attack is particularly effective if the idempotency check and the ledger write are not executed within a single atomic database transaction, creating a TOCTOU (time-of-check to time-of-use) vulnerability in C3's reconciliation logic.",
+        "affected_component": "C4",
+        "dread": {
+            "damage": 9,
+            "reproducibility": 8,
+            "exploitability": 6,
+            "affected_users": 7,
+            "discoverability": 6,
+            "risk_score": 7.2,
+            "severity": "HIGH"
+        }
+    }
+]
